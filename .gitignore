@@ -1,0 +1,12 @@
+# Local overrides and secret material
+secrets/*.yaml
+secrets/*.yml
+*.secret.yaml
+*.secret.yml
+.env
+.env.*
+
+# Tooling artifacts
+*.swp
+*.swo
+.DS_Store

@@ -1,0 +1,86 @@
+{{- $common := readFile "../values/common.yaml" | fromYaml -}}
+{{- $env := readFile (printf "../environments/%s/values.yaml" .Environment.Name) | fromYaml -}}
+
+# Newt release.
+#
+# Le chart officiel Fossorial supporte plusieurs instances via `newtInstances`.
+# Cette release expose donc :
+# - un site Newt pour les services du cluster;
+# - un site Newt pour des ressources LAN distinctes.
+
+releases:
+  - name: newt
+    namespace: {{ default "clustemgnt" $common.namespace | quote }}
+    chart: fossorial/newt
+    version: {{ default "1.2.0" $common.charts.newt.version | quote }}
+    labels:
+      app.kubernetes.io/name: newt
+      app.kubernetes.io/part-of: pangoline
+      app.kubernetes.io/component: site-connector
+      app.kubernetes.io/managed-by: helmfile
+      environment: {{ .Environment.Name | quote }}
+    values:
+      - ../values/newt/common.yaml
+      - |
+          global:
+            image:
+              repository: ghcr.io/fosrl/newt
+              tag: {{ default "1.2.0" $env.newt.image.tag | quote }}
+              pullPolicy: IfNotPresent
+            logLevel: {{ default "INFO" $env.newt.logLevel | quote }}
+            networkPolicy:
+              enabled: {{ default true $env.newt.networkPolicy.enabled }}
+
+          # Le chart officiel expose une liste d'instances Newt.
+          # Les secrets (PANGOLIN_ENDPOINT / NEWT_ID / NEWT_SECRET) doivent être
+          # fournis via Kubernetes Secret, SealedSecrets ou External Secrets.
+          newtInstances:
+            - name: cluster-services
+              allowGlobalOverride: false
+              enabled: true
+              replicas: {{ default 1 $env.newt.instances.clusterServices.replicas }}
+              auth:
+                existingSecretName: {{ default "pangoline-newt-cluster-services" $env.newt.instances.clusterServices.secretName | quote }}
+                keys:
+                  endpointKey: PANGOLIN_ENDPOINT
+                  idKey: NEWT_ID
+                  secretKey: NEWT_SECRET
+              pangolinEndpoint: {{ default (printf "https://%s" $common.domain) $env.newt.instances.clusterServices.endpoint | quote }}
+              service:
+                enabled: true
+                type: ClusterIP
+                port: 51820
+                testerPort: 51821
+              acceptClients: false
+              resources:
+                requests:
+                  cpu: {{ default "100m" $env.newt.resources.requests.cpu | quote }}
+                  memory: {{ default "128Mi" $env.newt.resources.requests.memory | quote }}
+                limits:
+                  cpu: {{ default "500m" $env.newt.resources.limits.cpu | quote }}
+                  memory: {{ default "256Mi" $env.newt.resources.limits.memory | quote }}
+
+            - name: lan-services
+              allowGlobalOverride: false
+              enabled: true
+              replicas: {{ default 1 $env.newt.instances.lanServices.replicas }}
+              auth:
+                existingSecretName: {{ default "pangoline-newt-lan-services" $env.newt.instances.lanServices.secretName | quote }}
+                keys:
+                  endpointKey: PANGOLIN_ENDPOINT
+                  idKey: NEWT_ID
+                  secretKey: NEWT_SECRET
+              pangolinEndpoint: {{ default (printf "https://%s" $common.domain) $env.newt.instances.lanServices.endpoint | quote }}
+              service:
+                enabled: true
+                type: ClusterIP
+                port: 51820
+                testerPort: 51821
+              acceptClients: false
+              resources:
+                requests:
+                  cpu: {{ default "100m" $env.newt.resources.requests.cpu | quote }}
+                  memory: {{ default "128Mi" $env.newt.resources.requests.memory | quote }}
+                limits:
+                  cpu: {{ default "500m" $env.newt.resources.limits.cpu | quote }}
+                  memory: {{ default "256Mi" $env.newt.resources.limits.memory | quote }}

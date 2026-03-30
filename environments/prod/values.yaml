@@ -1,0 +1,50 @@
+# Production overlay.
+#
+# This environment should use pinned chart versions, production TLS issuers and
+# realistic resource requests/limits.
+
+domain: pangoline.cloudyapp.net
+
+tls:
+  clusterIssuer: letsencrypt-prod
+  secretName: pangolin-wildcard-tls
+
+ingress:
+  className: public
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: pangoline.cloudyapp.net
+
+pangolin:
+  replicaCount: 2
+  service:
+    type: ClusterIP
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+newt:
+  image:
+    tag: "1.2.0"
+  logLevel: INFO
+  networkPolicy:
+    enabled: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  instances:
+    clusterServices:
+      replicas: 2
+      endpoint: https://pangoline.cloudyapp.net
+      secretName: pangoline-newt-cluster-services
+    lanServices:
+      replicas: 1
+      endpoint: https://pangoline.cloudyapp.net
+      secretName: pangoline-newt-lan-services

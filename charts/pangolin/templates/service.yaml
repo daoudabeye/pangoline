@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pangolin.serviceName" . }}
+  labels:
+    {{- include "pangolin.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: web
+      protocol: TCP
+      name: http
+      {{- if and (eq .Values.service.type "NodePort") .Values.service.nodePort }}
+      nodePort: {{ .Values.service.nodePort }}
+      {{- end }}
+    - port: {{ .Values.service.apiPort }}
+      targetPort: http
+      protocol: TCP
+      name: api
+      {{- if and (eq .Values.service.type "NodePort") .Values.service.apiNodePort }}
+      nodePort: {{ .Values.service.apiNodePort }}
+      {{- end }}
+  selector:
+    {{- include "pangolin.selectorLabels" . | nindent 4 }}

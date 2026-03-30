@@ -1,0 +1,62 @@
+# Pangolin chart baseline.
+#
+# IMPORTANT:
+# - The official Pangolin chart schema must be verified against the Fossorial
+#   documentation before using these keys in production.
+# - The keys below are intentionally conservative and aligned with common Helm
+#   chart conventions.
+
+nameOverride: pangolin
+fullnameOverride: pangolin
+
+image:
+  repository: docker.io/fosrl/pangolin
+  tag: "1.7.3"
+  pullPolicy: IfNotPresent
+
+dashboardDomain: pangoline.cloudyapp.net
+baseDomain: cloudyapp.net
+
+enableEmail: false
+enableGeoblocking: false
+
+email:
+  smtpHost: smtp.gmail.com
+  smtpPort: 587
+  smtpUser: ""
+  smtpPass: ""
+  noReply: no-reply@example.com
+
+service:
+  type: ClusterIP
+  port: 3002
+
+podAnnotations:
+  prometheus.io/scrape: "false"
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+# The actual host, TLS and ingress annotations are injected from the environment
+# overlays in `environments/*/values.yaml` via Helmfile templating.
+ingress:
+  enabled: true
+  className: public
+
+persistence:
+  enabled: true
+  existingClaim: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 1Gi
+  storageClassName: ""
+  mountPath: /app/config
+
+serverSecret: ""
+
+extraEnv: {}

@@ -1,0 +1,58 @@
+{{- $common := readFile "../values/common.yaml" | fromYaml -}}
+{{- $env := readFile (printf "../environments/%s/values.yaml" .Environment.Name) | fromYaml -}}
+
+# Pangolin release.
+#
+# Hypothèse de chart:
+# - le chart officiel Fossorial expose des champs proches des conventions Helm
+#   standard (image, ingress, service, resources, nameOverride, fullnameOverride).
+# - si le schéma officiel diffère, ajustez `values/pangolin/common.yaml` et cette
+#   release en conséquence.
+
+releases:
+  - name: pangolin
+    namespace: {{ default "clustemgnt" $common.namespace | quote }}
+    chart: ../charts/pangolin
+    labels:
+      app.kubernetes.io/name: pangolin
+      app.kubernetes.io/part-of: pangoline
+      app.kubernetes.io/component: control-plane
+      app.kubernetes.io/managed-by: helmfile
+      environment: {{ .Environment.Name | quote }}
+    values:
+      - ../values/pangolin/common.yaml
+      - |
+          fullnameOverride: pangolin
+          nameOverride: pangolin
+
+          # Environnement cible.
+          replicaCount: {{ default 2 $env.pangolin.replicaCount }}
+
+          # Ingress/TLS.
+          ingress:
+            enabled: true
+            className: {{ default "nginx" $env.ingress.className | quote }}
+            annotations:
+              kubernetes.io/ingress.class: {{ default "public" $env.ingress.className | quote }}
+              cert-manager.io/cluster-issuer: {{ default $common.tls.clusterIssuer $env.tls.clusterIssuer | quote }}
+              external-dns.alpha.kubernetes.io/hostname: {{ default $common.domain $env.domain | quote }}
+              nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
+              nginx.ingress.kubernetes.io/proxy-body-size: "64m"
+            hosts:
+              - host: {{ default $common.domain $env.domain | quote }}
+                paths:
+                  - path: /
+                    pathType: Prefix
+            tls:
+              - secretName: {{ default $common.tls.secretName $env.tls.secretName | quote }}
+                hosts:
+                  - {{ default $common.domain $env.domain | quote }}
+
+          # Capacités de montée en charge.
+          resources:
+            requests:
+              cpu: {{ default "250m" $env.pangolin.resources.requests.cpu | quote }}
+              memory: {{ default "256Mi" $env.pangolin.resources.requests.memory | quote }}
+            limits:
+              cpu: {{ default "1000m" $env.pangolin.resources.limits.cpu | quote }}
+              memory: {{ default "1Gi" $env.pangolin.resources.limits.memory | quote }}

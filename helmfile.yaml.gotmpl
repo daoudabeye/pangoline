@@ -1,0 +1,90 @@
+{{- $common := readFile "values/common.yaml" | fromYaml -}}
+{{- $env := .Environment.Values -}}
+
+repositories:
+  - name: fossorial
+    url: https://charts.fossorial.io
+
+helmDefaults:
+  atomic: true
+  cleanupOnFail: true
+  createNamespace: true
+  timeout: 600
+  wait: true
+  verify: false
+
+environments:
+  dev:
+    values:
+      - environments/dev/values.yaml
+  staging:
+    values:
+      - environments/staging/values.yaml
+  prod:
+    values:
+      - environments/prod/values.yaml
+
+---
+
+releases:
+  - name: pangolin
+    namespace: "clustemgnt"
+    chart: ./charts/pangolin
+    labels:
+      app.kubernetes.io/name: pangolin
+      app.kubernetes.io/part-of: pangoline
+      app.kubernetes.io/component: control-plane
+      app.kubernetes.io/managed-by: helmfile
+      environment: {{ .Environment.Name | quote }}
+    values:
+      - values/pangolin/common.yaml
+      - fullnameOverride: pangolin
+        nameOverride: pangolin
+        replicaCount: {{ .Environment.Values.pangolin.replicaCount | default 2 }}
+        ingress:
+          enabled: true
+          className: {{ default "public" $env.ingress.className | quote }}
+          annotations:
+            kubernetes.io/ingress.class: {{ default "public" $env.ingress.className | quote }}
+            cert-manager.io/cluster-issuer: {{ default $common.tls.clusterIssuer $env.tls.clusterIssuer | quote }}
+            external-dns.alpha.kubernetes.io/hostname: {{ default $common.domain $env.domain | quote }}
+            nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
+            nginx.ingress.kubernetes.io/proxy-body-size: "64m"
+          hosts:
+            - host: {{ default $common.domain $env.domain | quote }}
+              paths:
+                - path: /
+                  pathType: Prefix
+          tls:
+            - secretName: "pangolin-wildcard-tls"
+              hosts:
+                - "pangoline.cloudyapp.net"
+        resources:
+          requests:
+            cpu: {{ .Environment.Values.pangolin.resources.requests.cpu | default "250m" | quote }}
+            memory: {{ .Environment.Values.pangolin.resources.requests.memory | default "256Mi" | quote }}
+          limits:
+            cpu: {{ .Environment.Values.pangolin.resources.limits.cpu | default "1000m" | quote }}
+            memory: {{ .Environment.Values.pangolin.resources.limits.memory | default "1Gi" | quote }}
+
+  - name: newt
+    namespace: "clustemgnt"
+    chart: fossorial/newt
+    version: "1.2.0"
+    labels:
+      app.kubernetes.io/name: newt
+      app.kubernetes.io/part-of: pangoline
+      app.kubernetes.io/component: site-connector
+      app.kubernetes.io/managed-by: helmfile
+      environment: {{ .Environment.Name | quote }}
+    values:
+      - values/newt/common.yaml
+      - global:
+          image:
+            registry: ghcr.io
+            repository: fosrl/newt
+            tag: {{ .Environment.Values.newt.image.tag | default "1.2.0" | quote }}
+            imagePullPolicy: IfNotPresent
+          logLevel: {{ .Environment.Values.newt.logLevel | default "INFO" | quote }}
+          networkPolicy:
+            enabled: {{ .Environment.Values.newt.networkPolicy.enabled | default true }}

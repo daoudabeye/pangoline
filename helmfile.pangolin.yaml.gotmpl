@@ -1,0 +1,89 @@
+{{- $common := readFile "values/common.yaml" | fromYaml -}}
+{{- $env := readFile (printf "environments/%s/values.yaml" .Environment.Name) | fromYaml -}}
+{{- $domain := default $env.domain $common.domain -}}
+{{- $clusterIssuer := default $env.tls.clusterIssuer $common.tls.clusterIssuer -}}
+{{- $tlsSecretName := default $env.tls.secretName $common.tls.secretName -}}
+
+helmDefaults:
+  atomic: true
+  cleanupOnFail: true
+  createNamespace: true
+  timeout: 600
+  wait: true
+  verify: false
+
+environments:
+  dev:
+    values:
+      - environments/dev/values.yaml
+  staging:
+    values:
+      - environments/staging/values.yaml
+  prod:
+    values:
+      - environments/prod/values.yaml
+
+---
+
+{{- $common := readFile "values/common.yaml" | fromYaml -}}
+{{- $env := .Environment.Values -}}
+{{- $domain := default $env.domain $common.domain -}}
+{{- $clusterIssuer := default $env.tls.clusterIssuer $common.tls.clusterIssuer -}}
+{{- $tlsSecretName := default $env.tls.secretName $common.tls.secretName -}}
+{{- $pangolin := dig "pangolin" (dict) $env -}}
+{{- $service := dig "service" (dict) $pangolin -}}
+{{- $ingress := dig "ingress" (dict) $pangolin -}}
+
+releases:
+  - name: pangolin
+    namespace: {{ default "clustemgnt" $common.namespace | quote }}
+    chart: ./charts/pangolin
+    labels:
+      app.kubernetes.io/name: pangolin
+      app.kubernetes.io/part-of: pangoline
+      app.kubernetes.io/component: control-plane
+      app.kubernetes.io/managed-by: helmfile
+      environment: {{ .Environment.Name | quote }}
+    values:
+      - values/pangolin/common.yaml
+      - fullnameOverride: pangolin
+        nameOverride: pangolin
+        dashboardDomain: {{ $domain | quote }}
+        baseDomain: {{ dig "pangolin" "baseDomain" "cloudyapp.net" $env | quote }}
+        replicaCount: {{ default 2 (dig "replicaCount" nil $pangolin) }}
+        service:
+          type: {{ default "ClusterIP" (dig "type" nil $service) | quote }}
+          {{- if hasKey $service "nodePort" }}
+          nodePort: {{ index $service "nodePort" }}
+          {{- end }}
+          {{- if hasKey $service "apiNodePort" }}
+          apiNodePort: {{ index $service "apiNodePort" }}
+          {{- end }}
+        ingress:
+          enabled: {{ default true (dig "enabled" nil $ingress) }}
+          className: {{ default "public" $env.ingress.className | quote }}
+          annotations:
+            kubernetes.io/ingress.class: "public"
+            cert-manager.io/cluster-issuer: {{ $clusterIssuer | quote }}
+            external-dns.alpha.kubernetes.io/hostname: {{ $domain | quote }}
+            nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
+            nginx.ingress.kubernetes.io/proxy-body-size: "64m"
+          hosts:
+            - host: {{ $domain | quote }}
+              paths:
+                - path: /api/v1
+                  pathType: Prefix
+                  servicePort: 3001
+                - path: /
+                  pathType: Prefix
+          tls:
+            - secretName: {{ $tlsSecretName | quote }}
+              hosts:
+                - {{ $domain | quote }}
+        resources:
+          requests:
+            cpu: {{ .Environment.Values.pangolin.resources.requests.cpu | default "250m" | quote }}
+            memory: {{ .Environment.Values.pangolin.resources.requests.memory | default "256Mi" | quote }}
+          limits:
+            cpu: {{ default "1000m" $env.pangolin.resources.limits.cpu | quote }}
+            memory: {{ default "1Gi" $env.pangolin.resources.limits.memory | quote }}

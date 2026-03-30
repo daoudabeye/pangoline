@@ -1,0 +1,48 @@
+# Staging overlay.
+#
+# Recommended to mirror production topology as closely as possible while
+# keeping logs slightly more verbose and resources moderate.
+
+domain: staging.pangoline.cloudyapp.net
+
+tls:
+  clusterIssuer: letsencrypt-staging
+  secretName: pangolin-staging-wildcard-tls
+
+ingress:
+  className: public
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: staging.pangoline.cloudyapp.net
+
+pangolin:
+  replicaCount: 2
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 512Mi
+
+newt:
+  image:
+    tag: "1.2.0"
+  logLevel: INFO
+  networkPolicy:
+    enabled: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  instances:
+    clusterServices:
+      replicas: 1
+      endpoint: https://staging.pangoline.cloudyapp.net
+      secretName: pangoline-newt-cluster-services-staging
+    lanServices:
+      replicas: 1
+      endpoint: https://staging.pangoline.cloudyapp.net
+      secretName: pangoline-newt-lan-services-staging

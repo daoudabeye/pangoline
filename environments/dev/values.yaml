@@ -1,0 +1,54 @@
+# Development overlay.
+#
+# Use this environment to validate changes quickly with smaller resource
+# footprints and more verbose logs.
+
+domain: dev.pangoline.cloudyapp.net
+
+tls:
+  clusterIssuer: letsencrypt-staging
+  secretName: pangolin-dev-wildcard-tls
+
+ingress:
+  className: public
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: dev.pangoline.cloudyapp.net
+
+pangolin:
+  replicaCount: 1
+  service:
+    type: NodePort
+    nodePort: 32002
+    apiNodePort: 32001
+  ingress:
+    enabled: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+newt:
+  image:
+    tag: "1.2.0"
+  logLevel: DEBUG
+  networkPolicy:
+    enabled: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+  instances:
+    clusterServices:
+      replicas: 1
+      endpoint: https://dev.pangoline.cloudyapp.net
+      secretName: pangoline-newt-cluster-services-dev
+    lanServices:
+      replicas: 1
+      endpoint: https://dev.pangoline.cloudyapp.net
+      secretName: pangoline-newt-lan-services-dev

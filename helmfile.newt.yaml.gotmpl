@@ -1,0 +1,53 @@
+{{- $common := readFile "values/common.yaml" | fromYaml -}}
+{{- $env := readFile (printf "environments/%s/values.yaml" .Environment.Name) | fromYaml -}}
+
+repositories:
+  - name: fossorial
+    url: https://charts.fossorial.io
+
+helmDefaults:
+  atomic: true
+  cleanupOnFail: true
+  createNamespace: true
+  timeout: 600
+  wait: true
+  verify: false
+
+environments:
+  dev:
+    values:
+      - environments/dev/values.yaml
+  staging:
+    values:
+      - environments/staging/values.yaml
+  prod:
+    values:
+      - environments/prod/values.yaml
+
+---
+
+{{- $common := readFile "values/common.yaml" | fromYaml -}}
+{{- $env := .Environment.Values -}}
+
+releases:
+  - name: newt
+    namespace: {{ default "clustemgnt" $common.namespace | quote }}
+    chart: fossorial/newt
+    version: {{ default "1.2.0" $common.charts.newt.version | quote }}
+    labels:
+      app.kubernetes.io/name: newt
+      app.kubernetes.io/part-of: pangoline
+      app.kubernetes.io/component: site-connector
+      app.kubernetes.io/managed-by: helmfile
+      environment: {{ .Environment.Name | quote }}
+    values:
+      - values/newt/common.yaml
+      - global:
+          image:
+            registry: ghcr.io
+            repository: fosrl/newt
+            tag: {{ default "1.2.0" $env.newt.image.tag | quote }}
+            imagePullPolicy: IfNotPresent
+          logLevel: {{ default "INFO" $env.newt.logLevel | quote }}
+          networkPolicy:
+            enabled: {{ default true $env.newt.networkPolicy.enabled }}
